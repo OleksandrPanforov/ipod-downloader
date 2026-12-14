@@ -41,7 +41,7 @@ class BuildOptsTests(unittest.TestCase):
     def test_postprocessor_order(self):
         opts = build_ydl_opts("/tmp/music")
         keys = [p["key"] for p in opts["postprocessors"]]
-        self.assertEqual(keys, ["FFmpegExtractAudio", "EmbedMetadata", "EmbedThumbnail"])
+        self.assertEqual(keys, ["FFmpegExtractAudio", "FFmpegMetadata", "EmbedThumbnail"])
 
     def test_dest_dir_is_absolute_home_path(self):
         dest = os.path.join("~", "somewhere")

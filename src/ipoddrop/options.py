@@ -28,7 +28,7 @@ def build_ydl_opts(dest_dir, codec="m4a", quality=None, progress_hooks=None, log
         "writethumbnail": True,
         "postprocessors": [
             {"key": "FFmpegExtractAudio", "preferredcodec": codec, "preferredquality": quality},
-            {"key": "EmbedMetadata", "add_metadata": True},
+            {"key": "FFmpegMetadata", "add_metadata": True},
             {"key": "EmbedThumbnail"},
         ],
         "noplaylist": False,
