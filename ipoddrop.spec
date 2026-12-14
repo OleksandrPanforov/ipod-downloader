@@ -26,8 +26,8 @@ if os.path.exists(ffmpeg_path):
     binaries.append((ffmpeg_path, "."))
 
 a = Analysis(
-    ["src/ipoddrop/main.py"],
-    pathex=["src"],
+    ["main.py"],
+    pathex=[".", "src"],
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
