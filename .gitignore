@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+build/
+dist/
+ffmpeg-bin/
+ffmpeg.zip
+.pytest_cache/

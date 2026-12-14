@@ -1,0 +1,82 @@
+import queue
+import threading
+
+import yt_dlp
+
+from .options import build_ydl_opts
+
+
+class CancelledError(Exception):
+    pass
+
+
+class Downloader:
+    def __init__(self):
+        self._jobs = queue.Queue()
+        self._events = queue.Queue()
+        self._cancel = threading.Event()
+        self._worker = threading.Thread(target=self._run, daemon=True)
+        self._worker.start()
+
+    def submit(self, url, dest_dir, codec="m4a", quality=None):
+        self._cancel.clear()
+        self._jobs.put(
+            {"url": url, "dest_dir": dest_dir, "codec": codec, "quality": quality}
+        )
+        self._events.put(("queued", url))
+
+    def stop(self):
+        self._cancel.set()
+
+    def events(self):
+        return self._events
+
+    def _log(self, msg):
+        self._events.put(("log", str(msg)))
+
+    def _progress(self, d):
+        if self._cancel.is_set():
+            raise CancelledError("stopped by user")
+        status = d.get("status")
+        if status == "downloading":
+            total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
+            done = d.get("downloaded_bytes") or 0
+            pct = (done / total * 100) if total else 0.0
+            self._events.put(
+                ("progress", d.get("filename", ""), pct, d.get("_percent_str", ""))
+            )
+        elif status == "finished":
+            self._events.put(("progress", d.get("filename", ""), 100.0, "processing"))
+
+    def _run(self):
+        while True:
+            job = self._jobs.get()
+            if job is None:
+                return
+            url = job["url"]
+            self._events.put(("status", url, "downloading"))
+            try:
+                opts = build_ydl_opts(
+                    job["dest_dir"],
+                    job["codec"],
+                    job["quality"],
+                    progress_hooks=[self._progress],
+                    logger=self,
+                )
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    ydl.download([url])
+                self._events.put(("status", url, "done"))
+            except CancelledError:
+                self._events.put(("status", url, "cancelled"))
+            except Exception as exc:
+                self._log(f"error: {exc}")
+                self._events.put(("status", url, "error"))
+
+    def debug(self, msg):
+        self._log(str(msg))
+
+    def warning(self, msg):
+        self._log(f"warning: {msg}")
+
+    def error(self, msg):
+        self._log(f"error: {msg}")
