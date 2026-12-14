@@ -3,12 +3,22 @@ from tkinter import filedialog
 
 import customtkinter as ctk
 
+from .config import default_dest, load_last_dest, save_last_dest
 from .downloader import Downloader
 
 ctk.set_appearance_mode("system")
 ctk.set_default_color_theme("blue")
 
 FORMATS = {"m4a (AAC 256k)": "m4a", "mp3 (320k)": "mp3"}
+
+
+def _fmt_bytes(n):
+    n = float(n or 0)
+    for unit in ("B", "KiB", "MiB", "GiB"):
+        if n < 1024 or unit == "GiB":
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024
+    return f"{n:.1f} GiB"
 
 
 class App(ctk.CTk):
@@ -34,6 +44,7 @@ class App(ctk.CTk):
         dest_row = ctk.CTkFrame(top, fg_color="transparent")
         dest_row.pack(fill="x", padx=8, pady=4)
         self.dest_entry = ctk.CTkEntry(dest_row, placeholder_text="Download destination")
+        self.dest_entry.insert(0, load_last_dest() or default_dest())
         self.dest_entry.pack(side="left", fill="x", expand=True, padx=(0, 6))
         ctk.CTkButton(dest_row, text="Browse…", width=90, command=self.on_browse).pack(
             side="left"
@@ -56,7 +67,9 @@ class App(ctk.CTk):
         self.progress.set(0)
         self.progress.pack(fill="x", padx=12, pady=(6, 2))
         self.status_label = ctk.CTkLabel(self, text="Idle")
-        self.status_label.pack(padx=12, pady=(0, 6), anchor="w")
+        self.status_label.pack(padx=12, pady=(0, 0), anchor="w")
+        self.detail_label = ctk.CTkLabel(self, text="", text_color="gray60")
+        self.detail_label.pack(padx=12, pady=(0, 6), anchor="w")
 
         self.queue_frame = ctk.CTkScrollableFrame(self, label_text="Queue")
         self.queue_frame.pack(fill="both", expand=True, padx=12, pady=6)
@@ -73,10 +86,11 @@ class App(ctk.CTk):
 
     def on_download(self):
         url = self.url_entry.get().strip()
-        dest = self.dest_entry.get().strip() or os.path.expanduser("~/Music")
+        dest = self.dest_entry.get().strip() or default_dest()
         if not url:
             self.status_label.configure(text="Paste a YouTube link first.")
             return
+        save_last_dest(dest)
         codec = FORMATS[self.format_menu.get()]
         self.downloader.submit(url, dest, codec=codec)
         row = ctk.CTkFrame(self.queue_frame, fg_color="transparent")
@@ -105,11 +119,23 @@ class App(ctk.CTk):
                 break
             kind = event[0]
             if kind == "progress":
-                _, _fname, pct, text = event
-                self.progress.set(pct / 100)
-                self.status_label.configure(
-                    text=f"{pct:.0f}%  {text}".strip()
-                )
+                _, p = event
+                self.progress.set(p["pct"] / 100)
+                if p.get("processing"):
+                    text = "Processing (embedding metadata)…"
+                else:
+                    parts = [f"{p['pct']:.0f}%"]
+                    if p.get("index") and p.get("count"):
+                        parts.insert(0, f"Track {p['index']}/{p['count']}")
+                    if p.get("total"):
+                        parts.append(f"{_fmt_bytes(p['done'])} / {_fmt_bytes(p['total'])}")
+                    if p.get("speed"):
+                        parts.append(p["speed"])
+                    if p.get("eta"):
+                        parts.append(f"ETA {p['eta']}")
+                    text = "  ·  ".join(parts)
+                self.status_label.configure(text=text)
+                self.detail_label.configure(text=p.get("title", ""))
             elif kind == "status":
                 _, url, state = event
                 label = self._items.get(url)
@@ -118,6 +144,7 @@ class App(ctk.CTk):
                 self.status_label.configure(text=f"{state}: {url}")
                 if state in ("done", "error", "cancelled"):
                     self.progress.set(0 if state != "done" else 1)
+                    self.detail_label.configure(text="")
             elif kind == "log":
                 self.log_box.insert("end", event[1] + "\n")
                 self.log_box.see("end")

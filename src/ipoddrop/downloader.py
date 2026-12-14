@@ -1,3 +1,4 @@
+import os
 import queue
 import threading
 
@@ -38,15 +39,25 @@ class Downloader:
         if self._cancel.is_set():
             raise CancelledError("stopped by user")
         status = d.get("status")
-        if status == "downloading":
+        info = d.get("info_dict") or {}
+        if status in ("downloading", "finished"):
             total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
             done = d.get("downloaded_bytes") or 0
-            pct = (done / total * 100) if total else 0.0
-            self._events.put(
-                ("progress", d.get("filename", ""), pct, d.get("_percent_str", ""))
-            )
-        elif status == "finished":
-            self._events.put(("progress", d.get("filename", ""), 100.0, "processing"))
+            pct = (done / total * 100) if total else (100.0 if status == "finished" else 0.0)
+            self._events.put((
+                "progress",
+                {
+                    "pct": pct,
+                    "speed": d.get("_speed_str", ""),
+                    "eta": d.get("_eta_str", ""),
+                    "done": done,
+                    "total": total,
+                    "index": info.get("playlist_index"),
+                    "count": info.get("playlist_count"),
+                    "title": info.get("title") or os.path.basename(d.get("filename", "")),
+                    "processing": status == "finished",
+                },
+            ))
 
     def _run(self):
         while True:
