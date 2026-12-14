@@ -1,4 +1,5 @@
 import os
+import sys
 from tkinter import filedialog
 
 import customtkinter as ctk
@@ -10,6 +11,11 @@ ctk.set_appearance_mode("system")
 ctk.set_default_color_theme("blue")
 
 FORMATS = {"m4a (AAC 256k)": "m4a", "mp3 (320k)": "mp3"}
+
+
+def _resource_path(relative):
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, relative)
 
 
 def _fmt_bytes(n):
@@ -24,6 +30,10 @@ def _fmt_bytes(n):
 class App(ctk.CTk):
     def __init__(self):
         super().__init__()
+        try:
+            self.iconbitmap(_resource_path(os.path.join("assets", "icon.ico")))
+        except Exception:
+            pass
         self.title("iPod Downloader")
         self.geometry("680x580")
         self.minsize(560, 480)

@@ -25,6 +25,9 @@ ffmpeg_path = os.environ.get(
 if os.path.exists(ffmpeg_path):
     binaries.append((ffmpeg_path, "."))
 
+if os.path.exists("assets/icon.ico"):
+    datas.append(("assets/icon.ico", "assets"))
+
 a = Analysis(
     ["main.py"],
     pathex=[".", "src"],
@@ -53,5 +56,5 @@ exe = EXE(
     strip=False,
     upx=False,
     console=False,
-    icon=None,
+    icon="assets/icon.ico",
 )
