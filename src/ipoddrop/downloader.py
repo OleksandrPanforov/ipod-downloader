@@ -6,21 +6,24 @@ import yt_dlp
 
 from .options import build_ydl_opts
 
+WORKER_COUNT = 3
+
 
 class CancelledError(Exception):
     pass
 
 
 class Downloader:
-    def __init__(self):
+    def __init__(self, workers=WORKER_COUNT):
         self._jobs = queue.Queue()
         self._events = queue.Queue()
         self._cancel = threading.Event()
-        self._finished = 0
-        self._errors = 0
-        self._current_url = ""
-        self._worker = threading.Thread(target=self._run, daemon=True)
-        self._worker.start()
+        self._local = threading.local()
+        self._workers = [
+            threading.Thread(target=self._run, daemon=True) for _ in range(workers)
+        ]
+        for worker in self._workers:
+            worker.start()
 
     def submit(self, url, dest_dir, codec="m4a", quality=None):
         self._cancel.clear()
@@ -44,7 +47,7 @@ class Downloader:
         status = d.get("status")
         info = d.get("info_dict") or {}
         if status == "finished":
-            self._finished += 1
+            self._local.finished += 1
         if status in ("downloading", "finished"):
             total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
             done = d.get("downloaded_bytes") or 0
@@ -60,20 +63,23 @@ class Downloader:
                     "index": info.get("playlist_index"),
                     "count": info.get("playlist_count"),
                     "title": info.get("title") or os.path.basename(d.get("filename", "")),
-                    "url": self._current_url,
+                    "url": getattr(self._local, "url", ""),
                     "processing": status == "finished",
                 },
             ))
 
     def _run(self):
+        self._local.url = ""
+        self._local.finished = 0
+        self._local.errors = 0
         while True:
             job = self._jobs.get()
             if job is None:
                 return
             url = job["url"]
-            self._current_url = url
-            self._finished = 0
-            self._errors = 0
+            self._local.url = url
+            self._local.finished = 0
+            self._local.errors = 0
             self._events.put(("status", url, "downloading"))
             try:
                 opts = build_ydl_opts(
@@ -85,9 +91,9 @@ class Downloader:
                 )
                 with yt_dlp.YoutubeDL(opts) as ydl:
                     ydl.download([url])
-                if self._errors and self._finished:
+                if self._local.errors and self._local.finished:
                     state = "partial"
-                elif self._errors:
+                elif self._local.errors:
                     state = "fail"
                 else:
                     state = "done"
@@ -105,5 +111,5 @@ class Downloader:
         self._log(f"warning: {msg}")
 
     def error(self, msg):
-        self._errors += 1
+        self._local.errors = getattr(self._local, "errors", 0) + 1
         self._log(f"error: {msg}")

@@ -25,6 +25,13 @@ ffmpeg_path = os.environ.get(
 if os.path.exists(ffmpeg_path):
     binaries.append((ffmpeg_path, "."))
 
+deno_name = "deno.exe" if sys.platform == "win32" else "deno"
+deno_path = os.environ.get(
+    "IPODDROP_DENO", os.path.join(os.getcwd(), "deno-bin", deno_name)
+)
+if os.path.exists(deno_path):
+    binaries.append((deno_path, "."))
+
 if os.path.exists("assets/icon.ico"):
     datas.append(("assets/icon.ico", "assets"))
 

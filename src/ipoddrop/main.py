@@ -63,40 +63,43 @@ class App(ctk.CTk):
         self.url_entry.bind("<Return>", lambda _e: self.on_download())
 
         self.queue_hint = ctk.CTkLabel(
-            top, text="Paste queue text: === Genre → destination === sections, one link per line",
+            top,
+            text="Paste queue text: sections '=== F:\\path\\Genre ===', one link per line",
             text_color="gray60",
         )
         self.queue_text = ctk.CTkTextbox(top, height=110)
 
-        dest_row = ctk.CTkFrame(top, fg_color="transparent")
-        dest_row.pack(fill="x", padx=8, pady=4)
-        self.dest_entry = ctk.CTkEntry(dest_row, placeholder_text="Download destination")
+        self.dest_row = ctk.CTkFrame(top, fg_color="transparent")
+        self.dest_row.pack(fill="x", padx=8, pady=4)
+        self.dest_entry = ctk.CTkEntry(self.dest_row, placeholder_text="Download destination")
         self.dest_entry.insert(0, load_last_dest() or default_dest())
         self.dest_entry.pack(side="left", fill="x", expand=True, padx=(0, 6))
-        ctk.CTkButton(dest_row, text="Browse…", width=90, command=self.on_browse).pack(
+        ctk.CTkButton(self.dest_row, text="Browse…", width=90, command=self.on_browse).pack(
             side="left"
         )
 
         opts_row = ctk.CTkFrame(top, fg_color="transparent")
         opts_row.pack(fill="x", padx=8, pady=(4, 8))
+        self.advanced_switch = ctk.CTkSwitch(
+            opts_row, text="Advanced", command=self.on_advanced_toggle
+        )
+        self.advanced_switch.pack(side="right")
         self.mode_menu = ctk.CTkOptionMenu(
             opts_row, values=MODES, command=lambda _v: self.on_mode_change()
         )
         self.mode_menu.set(MODES[0])
-        self.mode_menu.pack(side="left", padx=(0, 6))
         self.format_menu = ctk.CTkOptionMenu(opts_row, values=list(FORMATS))
         self.format_menu.set("m4a (AAC 256k)")
-        self.format_menu.pack(side="left")
-        ctk.CTkButton(opts_row, text="Download", command=self.on_download).pack(
-            side="left", padx=(12, 6)
+        self.download_btn = ctk.CTkButton(opts_row, text="Download", command=self.on_download)
+        self.stop_btn = ctk.CTkButton(
+            opts_row, text="Stop", fg_color="#b33a3a", hover_color="#8f2d2d",
+            command=self.downloader.stop,
         )
-        ctk.CTkButton(opts_row, text="Stop", fg_color="#b33a3a", hover_color="#8f2d2d",
-                      command=self.downloader.stop).pack(side="left", padx=6)
         self.logs_btn = ctk.CTkButton(opts_row, text="Logs", command=self.on_toggle_logs)
-        self.logs_btn.pack(side="left", padx=6)
-        ctk.CTkButton(opts_row, text="Save logs…", command=self.on_save_logs).pack(
-            side="left", padx=6
+        self.save_logs_btn = ctk.CTkButton(
+            opts_row, text="Save logs…", command=self.on_save_logs
         )
+        self._pack_controls(advanced=False)
 
         self.progress = ctk.CTkProgressBar(self)
         self.progress.set(0)
@@ -117,21 +120,49 @@ class App(ctk.CTk):
 
         self.after(100, self._poll_events)
 
+    def _pack_controls(self, advanced):
+        for w in (self.mode_menu, self.format_menu, self.download_btn,
+                  self.stop_btn, self.logs_btn, self.save_logs_btn):
+            w.pack_forget()
+        if advanced:
+            self.mode_menu.pack(side="left", padx=(0, 6))
+            self.format_menu.pack(side="left")
+            self.download_btn.pack(side="left", padx=(12, 6))
+            self.stop_btn.pack(side="left", padx=6)
+            self.logs_btn.pack(side="left", padx=6)
+            self.save_logs_btn.pack(side="left", padx=6)
+        else:
+            self.download_btn.pack(side="left")
+            self.stop_btn.pack(side="left", padx=6)
+
+    def on_advanced_toggle(self):
+        advanced = bool(self.advanced_switch.get())
+        if not advanced:
+            self.mode_menu.set(MODES[0])
+            self.format_menu.set("m4a (AAC 256k)")
+            if self._log_visible:
+                self.on_toggle_logs()
+        self._pack_controls(advanced)
+        self.on_mode_change()
+
+    def on_mode_change(self):
+        queue_mode = self.mode_menu.get() == MODES[1]
+        if queue_mode:
+            self.url_entry.pack_forget()
+            self.queue_hint.pack(fill="x", padx=8, pady=(8, 2))
+            self.queue_text.pack(fill="x", padx=8, pady=(0, 4))
+            self.dest_row.pack_forget()
+        else:
+            self.queue_hint.pack_forget()
+            self.queue_text.pack_forget()
+            self.dest_row.pack(fill="x", padx=8, pady=4)
+            self.url_entry.pack(fill="x", padx=8, pady=(8, 4))
+
     def on_browse(self):
         path = filedialog.askdirectory(title="Choose download destination")
         if path:
             self.dest_entry.delete(0, "end")
             self.dest_entry.insert(0, path)
-
-    def on_mode_change(self):
-        if self.mode_menu.get() == MODES[1]:
-            self.url_entry.pack_forget()
-            self.queue_hint.pack(fill="x", padx=8, pady=(8, 2))
-            self.queue_text.pack(fill="x", padx=8, pady=(0, 4))
-        else:
-            self.queue_hint.pack_forget()
-            self.queue_text.pack_forget()
-            self.url_entry.pack(fill="x", padx=8, pady=(8, 4))
 
     def _add_row(self, url):
         row = ctk.CTkFrame(self.queue_frame, fg_color="transparent")
