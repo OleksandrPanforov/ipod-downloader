@@ -36,7 +36,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["unittest", "pydoc", "doctest", "lib2to3", "distutils", "test"],
+    excludes=["unittest", "pydoc", "doctest"],
     cipher=block_cipher,
     noarchive=False,
 )
