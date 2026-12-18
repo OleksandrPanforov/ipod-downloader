@@ -184,7 +184,7 @@ class App(tk.Tk):
         self._pack_controls(advanced)
         self.on_mode_change()
 
-    def on_mode_change(self):
+    def on_mode_change(self, _selected=None):
         try:
             queue_mode = self._mode_var.get() == MODES[1]
             for w in (self.url_entry, self.queue_hint, self.queue_text, self.dest_row):
@@ -223,7 +223,7 @@ class App(tk.Tk):
         self._render_row(url)
         self.queue_list.see("end")
 
-    def on_download(self):
+    def on_download(self, _event=None):
         dest = self.dest_entry.get().strip() or default_dest()
         codec = FORMATS[self._format_var.get()]
         if self._mode_var.get() == MODES[1]:
