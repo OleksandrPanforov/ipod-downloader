@@ -96,12 +96,11 @@ class App(tk.Tk):
         self.mode_menu = tk.OptionMenu(
             opts_row, self._mode_var, *MODES,
             command=lambda _v: self._safe(self.on_mode_change),
-            bg=BTN_BG, activebackground=BTN_ACTIVE, font=FONT, highlightbackground=ACCENT,
         )
-        self.format_menu = tk.OptionMenu(
-            opts_row, self._format_var, *FORMATS,
-            bg=BTN_BG, activebackground=BTN_ACTIVE, font=FONT, highlightbackground=ACCENT,
-        )
+        self.format_menu = tk.OptionMenu(opts_row, self._format_var, *FORMATS)
+        for menu in (self.mode_menu, self.format_menu):
+            menu.configure(bg=BTN_BG, activebackground=BTN_ACTIVE, font=FONT,
+                           highlightbackground=ACCENT, relief="raised", bd=1)
         self.download_btn = self._btn(opts_row, "Download", self._safe(self.on_download),
                                      primary=True)
         self.stop_btn = self._btn(opts_row, "Stop", self.downloader.stop, danger=True)
