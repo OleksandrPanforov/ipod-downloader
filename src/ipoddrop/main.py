@@ -136,14 +136,17 @@ class App(ctk.CTk):
             self.stop_btn.pack(side="left", padx=6)
 
     def on_advanced_toggle(self):
-        advanced = bool(self.advanced_switch.get())
-        if not advanced:
-            self.mode_menu.set(MODES[0])
-            self.format_menu.set("m4a (AAC 256k)")
-            if self._log_visible:
-                self.on_toggle_logs()
-        self._pack_controls(advanced)
-        self.on_mode_change()
+        try:
+            advanced = bool(self.advanced_switch.get())
+            if not advanced:
+                self.mode_menu.set(MODES[0])
+                self.format_menu.set("m4a (AAC 256k)")
+                if self._log_visible:
+                    self.on_toggle_logs()
+            self._pack_controls(advanced)
+            self.on_mode_change()
+        except Exception as exc:
+            self.log_box.insert("end", f"error: {exc}\n", "err")
 
     def on_mode_change(self):
         queue_mode = self.mode_menu.get() == MODES[1]
@@ -222,6 +225,17 @@ class App(ctk.CTk):
             self.logs_btn.configure(text="Logs")
 
     def _poll_events(self):
+        try:
+            self._drain_events()
+        except Exception as exc:
+            try:
+                self.log_box.insert("end", f"error: ui poll failed: {exc}\n", "err")
+            except Exception:
+                pass
+        finally:
+            self.after(100, self._poll_events)
+
+    def _drain_events(self):
         events = self.downloader.events()
         while True:
             try:
@@ -257,6 +271,8 @@ class App(ctk.CTk):
                 if row is not None:
                     row["status"].configure(text=state, text_color=color)
                 self.status_label.configure(text=f"{state}: {url}", text_color=color)
+                if state == "downloading":
+                    self.detail_label.configure(text="")
                 if state in ("done", "partial", "fail", "cancelled"):
                     self.progress.set(1 if state == "done" else 0)
                     self.detail_label.configure(text="")
@@ -270,7 +286,6 @@ class App(ctk.CTk):
                     tag = "info"
                 self.log_box.insert("end", line + "\n", tag)
                 self.log_box.see("end")
-        self.after(100, self._poll_events)
 
 
 def main():
