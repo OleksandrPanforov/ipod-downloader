@@ -9,14 +9,13 @@ datas = []
 binaries = []
 hiddenimports = []
 
-for pkg in ("yt_dlp", "customtkinter"):
-    try:
-        pkg_datas, pkg_binaries, pkg_hidden = collect_all(pkg)
-        datas += pkg_datas
-        binaries += pkg_binaries
-        hiddenimports += pkg_hidden
-    except Exception:
-        pass
+try:
+    pkg_datas, pkg_binaries, pkg_hidden = collect_all("yt_dlp")
+    datas += pkg_datas
+    binaries += pkg_binaries
+    hiddenimports += pkg_hidden
+except Exception:
+    pass
 
 ffmpeg_name = "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"
 ffmpeg_path = os.environ.get(
@@ -24,13 +23,6 @@ ffmpeg_path = os.environ.get(
 )
 if os.path.exists(ffmpeg_path):
     binaries.append((ffmpeg_path, "."))
-
-deno_name = "deno.exe" if sys.platform == "win32" else "deno"
-deno_path = os.environ.get(
-    "IPODDROP_DENO", os.path.join(os.getcwd(), "deno-bin", deno_name)
-)
-if os.path.exists(deno_path):
-    binaries.append((deno_path, "."))
 
 if os.path.exists("assets/icon.ico"):
     datas.append(("assets/icon.ico", "assets"))
@@ -44,7 +36,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=["unittest", "pydoc", "doctest", "lib2to3", "distutils", "test"],
     cipher=block_cipher,
     noarchive=False,
 )
@@ -61,7 +53,7 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=False,
+    upx=True,
     console=False,
     icon="assets/icon.ico",
 )

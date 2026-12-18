@@ -1,8 +1,6 @@
 import os
 import sys
-import tempfile
 import unittest
-from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
@@ -79,19 +77,6 @@ class BuildOptsTests(unittest.TestCase):
     def test_invalid_codec_raises(self):
         with self.assertRaises(ValueError):
             build_ydl_opts("/tmp/music", codec="ogg")
-
-    def test_no_js_runtimes_when_not_frozen(self):
-        opts = build_ydl_opts("/tmp/music")
-        self.assertNotIn("js_runtimes", opts)
-
-    def test_js_runtimes_points_at_bundled_deno_when_frozen(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            deno = os.path.join(tmp, "deno.exe")
-            open(deno, "w").close()
-            with mock.patch.object(sys, "frozen", True, create=True), \
-                 mock.patch.object(sys, "_MEIPASS", tmp, create=True):
-                opts = build_ydl_opts("/tmp/music")
-            self.assertEqual(opts["js_runtimes"], {"deno": {"path": deno}})
 
 
 if __name__ == "__main__":

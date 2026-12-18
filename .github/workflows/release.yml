@@ -36,6 +36,8 @@ jobs:
           restore-keys: ${{ runner.os }}-pip-
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
+      - name: Install UPX (exe compression)
+        run: choco install upx -y
       - name: Download ffmpeg
         run: |
           Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ffmpeg.zip
@@ -43,10 +45,6 @@ jobs:
           $dir = Get-ChildItem ffmpeg-extracted -Directory | Select-Object -First 1
           New-Item -ItemType Directory -Force ffmpeg-bin
           Copy-Item "$($dir.FullName)\bin\ffmpeg.exe" ffmpeg-bin\ffmpeg.exe
-      - name: Download deno (YouTube JS runtime)
-        run: |
-          Invoke-WebRequest -Uri "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip" -OutFile deno.zip
-          Expand-Archive deno.zip deno-bin
       - name: Build standalone exe
         run: pyinstaller ipoddrop.spec --noconfirm --clean
       - name: Verify artifact
