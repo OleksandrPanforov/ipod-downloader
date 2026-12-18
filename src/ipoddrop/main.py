@@ -72,7 +72,7 @@ class App(tk.Tk):
 
         self.url_entry = tk.Entry(top, font=FONT)
         self.url_entry.pack(fill="x", padx=8, pady=(8, 4))
-        self.url_entry.bind("<Return>", lambda _e: self._safe(self.on_download))
+        self.url_entry.bind("<Return>", self._safe(self.on_download))
 
         self.queue_hint = tk.Label(
             top,
@@ -95,7 +95,7 @@ class App(tk.Tk):
                        bg=BG, activebackground=BG, font=FONT).pack(side="right")
         self.mode_menu = tk.OptionMenu(
             opts_row, self._mode_var, *MODES,
-            command=lambda _v: self._safe(self.on_mode_change),
+            command=self._safe(self.on_mode_change),
         )
         self.format_menu = tk.OptionMenu(opts_row, self._format_var, *FORMATS)
         for menu in (self.mode_menu, self.format_menu):
@@ -149,13 +149,15 @@ class App(tk.Tk):
                          relief="raised", bd=1, highlightbackground=ACCENT)
 
     def _safe(self, fn):
-        try:
-            fn()
-        except Exception as exc:
+        def wrapper(*args, **kwargs):
             try:
-                self.log_box.insert("end", f"error: {exc}\n", "err")
-            except Exception:
-                pass
+                return fn(*args, **kwargs)
+            except Exception as exc:
+                try:
+                    self.log_box.insert("end", f"error: {exc}\n", "err")
+                except Exception:
+                    pass
+        return wrapper
 
     def _pack_controls(self, advanced):
         for w in (self.mode_menu, self.format_menu, self.download_btn,
@@ -194,7 +196,10 @@ class App(tk.Tk):
                 self.url_entry.pack(fill="x", padx=8, pady=(8, 4))
                 self.dest_row.pack(fill="x", padx=8, pady=4)
         except Exception as exc:
-            self._safe(lambda: self.log_box.insert("end", f"error: {exc}\n", "err"))
+            try:
+                self.log_box.insert("end", f"error: {exc}\n", "err")
+            except Exception:
+                pass
 
     def on_browse(self):
         path = filedialog.askdirectory(title="Choose download destination")
