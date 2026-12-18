@@ -16,6 +16,8 @@ class Downloader:
         self._jobs = queue.Queue()
         self._events = queue.Queue()
         self._cancel = threading.Event()
+        self._finished = 0
+        self._errors = 0
         self._worker = threading.Thread(target=self._run, daemon=True)
         self._worker.start()
 
@@ -40,6 +42,8 @@ class Downloader:
             raise CancelledError("stopped by user")
         status = d.get("status")
         info = d.get("info_dict") or {}
+        if status == "finished":
+            self._finished += 1
         if status in ("downloading", "finished"):
             total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
             done = d.get("downloaded_bytes") or 0
@@ -65,6 +69,8 @@ class Downloader:
             if job is None:
                 return
             url = job["url"]
+            self._finished = 0
+            self._errors = 0
             self._events.put(("status", url, "downloading"))
             try:
                 opts = build_ydl_opts(
@@ -76,12 +82,18 @@ class Downloader:
                 )
                 with yt_dlp.YoutubeDL(opts) as ydl:
                     ydl.download([url])
-                self._events.put(("status", url, "done"))
+                if self._errors and self._finished:
+                    state = "partial"
+                elif self._errors:
+                    state = "fail"
+                else:
+                    state = "done"
+                self._events.put(("status", url, state))
             except CancelledError:
                 self._events.put(("status", url, "cancelled"))
             except Exception as exc:
                 self._log(f"error: {exc}")
-                self._events.put(("status", url, "error"))
+                self._events.put(("status", url, "fail"))
 
     def debug(self, msg):
         self._log(str(msg))
@@ -90,4 +102,5 @@ class Downloader:
         self._log(f"warning: {msg}")
 
     def error(self, msg):
+        self._errors += 1
         self._log(f"error: {msg}")

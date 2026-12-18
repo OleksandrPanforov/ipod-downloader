@@ -6,11 +6,21 @@ import customtkinter as ctk
 
 from .config import default_dest, load_last_dest, save_last_dest
 from .downloader import Downloader
+from .queuefile import parse_queue
 
 ctk.set_appearance_mode("system")
 ctk.set_default_color_theme("blue")
 
 FORMATS = {"m4a (AAC 256k)": "m4a", "mp3 (320k)": "mp3"}
+MODES = ["Single link", "Download a queue"]
+STATUS_COLORS = {
+    "queued": "gray60",
+    "downloading": "#3b8ed0",
+    "done": "#2e9e44",
+    "partial": "#e0a030",
+    "fail": "#d64545",
+    "cancelled": "gray60",
+}
 
 
 def _resource_path(relative):
@@ -51,6 +61,12 @@ class App(ctk.CTk):
         self.url_entry.pack(fill="x", padx=8, pady=(8, 4))
         self.url_entry.bind("<Return>", lambda _e: self.on_download())
 
+        self.queue_hint = ctk.CTkLabel(
+            top, text="Paste queue text: === Genre → destination === sections, one link per line",
+            text_color="gray60",
+        )
+        self.queue_text = ctk.CTkTextbox(top, height=110)
+
         dest_row = ctk.CTkFrame(top, fg_color="transparent")
         dest_row.pack(fill="x", padx=8, pady=4)
         self.dest_entry = ctk.CTkEntry(dest_row, placeholder_text="Download destination")
@@ -62,6 +78,11 @@ class App(ctk.CTk):
 
         opts_row = ctk.CTkFrame(top, fg_color="transparent")
         opts_row.pack(fill="x", padx=8, pady=(4, 8))
+        self.mode_menu = ctk.CTkOptionMenu(
+            opts_row, values=MODES, command=lambda _v: self.on_mode_change()
+        )
+        self.mode_menu.set(MODES[0])
+        self.mode_menu.pack(side="left", padx=(0, 6))
         self.format_menu = ctk.CTkOptionMenu(opts_row, values=list(FORMATS))
         self.format_menu.set("m4a (AAC 256k)")
         self.format_menu.pack(side="left")
@@ -94,22 +115,48 @@ class App(ctk.CTk):
             self.dest_entry.delete(0, "end")
             self.dest_entry.insert(0, path)
 
-    def on_download(self):
-        url = self.url_entry.get().strip()
-        dest = self.dest_entry.get().strip() or default_dest()
-        if not url:
-            self.status_label.configure(text="Paste a YouTube link first.")
-            return
-        save_last_dest(dest)
-        codec = FORMATS[self.format_menu.get()]
-        self.downloader.submit(url, dest, codec=codec)
+    def on_mode_change(self):
+        if self.mode_menu.get() == MODES[1]:
+            self.url_entry.pack_forget()
+            self.queue_hint.pack(fill="x", padx=8, pady=(8, 2))
+            self.queue_text.pack(fill="x", padx=8, pady=(0, 4))
+        else:
+            self.queue_hint.pack_forget()
+            self.queue_text.pack_forget()
+            self.url_entry.pack(fill="x", padx=8, pady=(8, 4))
+
+    def _add_row(self, url):
         row = ctk.CTkFrame(self.queue_frame, fg_color="transparent")
         row.pack(fill="x", pady=2)
         name = ctk.CTkLabel(row, text=url, anchor="w")
         name.pack(side="left", fill="x", expand=True)
-        status = ctk.CTkLabel(row, text="queued", width=90, anchor="e")
+        status = ctk.CTkLabel(
+            row, text="queued", width=90, anchor="e", text_color=STATUS_COLORS["queued"]
+        )
         status.pack(side="right")
         self._items[url] = status
+
+    def on_download(self):
+        dest = self.dest_entry.get().strip() or default_dest()
+        codec = FORMATS[self.format_menu.get()]
+        if self.mode_menu.get() == MODES[1]:
+            items = parse_queue(self.queue_text.get("1.0", "end"))
+            if not items:
+                self.status_label.configure(text="No links found in the queue text.")
+                return
+            save_last_dest(dest)
+            for item in items:
+                self.downloader.submit(item["url"], item["dest"] or dest, codec=codec)
+                self._add_row(item["url"])
+            self.status_label.configure(text=f"Queued {len(items)} link(s).")
+            return
+        url = self.url_entry.get().strip()
+        if not url:
+            self.status_label.configure(text="Paste a YouTube link first.")
+            return
+        save_last_dest(dest)
+        self.downloader.submit(url, dest, codec=codec)
+        self._add_row(url)
 
     def on_toggle_logs(self):
         self._log_visible = not self._log_visible
@@ -148,12 +195,13 @@ class App(ctk.CTk):
                 self.detail_label.configure(text=p.get("title", ""))
             elif kind == "status":
                 _, url, state = event
+                color = STATUS_COLORS.get(state, "gray60")
                 label = self._items.get(url)
                 if label is not None:
-                    label.configure(text=state)
-                self.status_label.configure(text=f"{state}: {url}")
-                if state in ("done", "error", "cancelled"):
-                    self.progress.set(0 if state != "done" else 1)
+                    label.configure(text=state, text_color=color)
+                self.status_label.configure(text=f"{state}: {url}", text_color=color)
+                if state in ("done", "partial", "fail", "cancelled"):
+                    self.progress.set(1 if state == "done" else 0)
                     self.detail_label.configure(text="")
             elif kind == "log":
                 self.log_box.insert("end", event[1] + "\n")
