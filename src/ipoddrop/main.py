@@ -46,8 +46,8 @@ class App(ctk.CTk):
         except Exception:
             pass
         self.title("iPod Downloader")
-        self.geometry("680x580")
-        self.minsize(560, 480)
+        self.geometry("680x640")
+        self.minsize(560, 520)
 
         self.downloader = Downloader()
         self._items = {}
@@ -85,7 +85,7 @@ class App(ctk.CTk):
         )
         self.advanced_switch.pack(side="right")
         self.mode_menu = ctk.CTkOptionMenu(
-            opts_row, values=MODES, command=lambda _v: self.on_mode_change()
+            opts_row, values=MODES, command=lambda _v: self._safe(self.on_mode_change)
         )
         self.mode_menu.set(MODES[0])
         self.format_menu = ctk.CTkOptionMenu(opts_row, values=list(FORMATS))
@@ -135,31 +135,41 @@ class App(ctk.CTk):
             self.download_btn.pack(side="left")
             self.stop_btn.pack(side="left", padx=6)
 
-    def on_advanced_toggle(self):
+    def _safe(self, fn):
         try:
-            advanced = bool(self.advanced_switch.get())
-            if not advanced:
-                self.mode_menu.set(MODES[0])
-                self.format_menu.set("m4a (AAC 256k)")
-                if self._log_visible:
-                    self.on_toggle_logs()
-            self._pack_controls(advanced)
-            self.on_mode_change()
+            fn()
         except Exception as exc:
-            self.log_box.insert("end", f"error: {exc}\n", "err")
+            try:
+                self.log_box.insert("end", f"error: {exc}\n", "err")
+            except Exception:
+                pass
+
+    def on_advanced_toggle(self):
+        self._safe(self._apply_advanced_toggle)
+
+    def _apply_advanced_toggle(self):
+        advanced = bool(self.advanced_switch.get())
+        if not advanced:
+            self.mode_menu.set(MODES[0])
+            self.format_menu.set("m4a (AAC 256k)")
+            if self._log_visible:
+                self.on_toggle_logs()
+        self._pack_controls(advanced)
+        self.on_mode_change()
 
     def on_mode_change(self):
-        queue_mode = self.mode_menu.get() == MODES[1]
-        if queue_mode:
-            self.url_entry.pack_forget()
-            self.queue_hint.pack(fill="x", padx=8, pady=(8, 2))
-            self.queue_text.pack(fill="x", padx=8, pady=(0, 4))
-            self.dest_row.pack_forget()
-        else:
-            self.queue_hint.pack_forget()
-            self.queue_text.pack_forget()
-            self.dest_row.pack(fill="x", padx=8, pady=4)
-            self.url_entry.pack(fill="x", padx=8, pady=(8, 4))
+        try:
+            queue_mode = self.mode_menu.get() == MODES[1]
+            for w in (self.url_entry, self.queue_hint, self.queue_text, self.dest_row):
+                w.pack_forget()
+            if queue_mode:
+                self.queue_hint.pack(fill="x", padx=8, pady=(8, 2))
+                self.queue_text.pack(fill="x", padx=8, pady=(0, 4))
+            else:
+                self.url_entry.pack(fill="x", padx=8, pady=(8, 4))
+                self.dest_row.pack(fill="x", padx=8, pady=4)
+        except Exception as exc:
+            self.log_box.insert("end", f"error: {exc}\n", "err")
 
     def on_browse(self):
         path = filedialog.askdirectory(title="Choose download destination")
