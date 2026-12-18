@@ -18,6 +18,7 @@ class Downloader:
         self._cancel = threading.Event()
         self._finished = 0
         self._errors = 0
+        self._current_url = ""
         self._worker = threading.Thread(target=self._run, daemon=True)
         self._worker.start()
 
@@ -59,6 +60,7 @@ class Downloader:
                     "index": info.get("playlist_index"),
                     "count": info.get("playlist_count"),
                     "title": info.get("title") or os.path.basename(d.get("filename", "")),
+                    "url": self._current_url,
                     "processing": status == "finished",
                 },
             ))
@@ -69,6 +71,7 @@ class Downloader:
             if job is None:
                 return
             url = job["url"]
+            self._current_url = url
             self._finished = 0
             self._errors = 0
             self._events.put(("status", url, "downloading"))

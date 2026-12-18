@@ -141,7 +141,7 @@ class App(ctk.CTk):
             row, text="queued", width=90, anchor="e", text_color=STATUS_COLORS["queued"]
         )
         status.pack(side="right")
-        self._items[url] = status
+        self._items[url] = {"name": name, "status": status}
 
     def on_download(self):
         dest = self.dest_entry.get().strip() or default_dest()
@@ -215,12 +215,15 @@ class App(ctk.CTk):
                     text = "  ·  ".join(parts)
                 self.status_label.configure(text=text)
                 self.detail_label.configure(text=p.get("title", ""))
+                row = self._items.get(p.get("url", ""))
+                if row and p.get("title"):
+                    row["name"].configure(text=f"{p['title']}\n{p['url']}")
             elif kind == "status":
                 _, url, state = event
                 color = STATUS_COLORS.get(state, "gray60")
-                label = self._items.get(url)
-                if label is not None:
-                    label.configure(text=state, text_color=color)
+                row = self._items.get(url)
+                if row is not None:
+                    row["status"].configure(text=state, text_color=color)
                 self.status_label.configure(text=f"{state}: {url}", text_color=color)
                 if state in ("done", "partial", "fail", "cancelled"):
                     self.progress.set(1 if state == "done" else 0)
