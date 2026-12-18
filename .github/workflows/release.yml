@@ -38,9 +38,20 @@ jobs:
         run: pip install -r requirements-dev.txt
       - name: Install UPX (exe compression)
         run: choco install upx -y
-      - name: Download ffmpeg
+      - name: Download ffmpeg (with retries)
         run: |
-          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ffmpeg.zip
+          $ok = $false
+          for ($i = 1; $i -le 4; $i++) {
+            try {
+              Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ffmpeg.zip
+              $ok = $true
+              break
+            } catch {
+              Write-Host "attempt $i failed: $_"
+              Start-Sleep -Seconds 20
+            }
+          }
+          if (-not $ok) { throw "ffmpeg download failed after 4 attempts" }
           Expand-Archive ffmpeg.zip ffmpeg-extracted
           $dir = Get-ChildItem ffmpeg-extracted -Directory | Select-Object -First 1
           New-Item -ItemType Directory -Force ffmpeg-bin

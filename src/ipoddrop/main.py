@@ -12,15 +12,20 @@ FORMATS = {"m4a (AAC 256k)": "m4a", "mp3 (320k)": "mp3"}
 MODES = ["Single link", "Download a queue"]
 STATUS_COLORS = {
     "queued": "#808080",
-    "downloading": "#0000cc",
+    "downloading": "#0054e3",
     "done": "#1a7a1a",
     "partial": "#b06000",
     "fail": "#cc0000",
     "cancelled": "#808080",
 }
 
-BG = "#c0c0c0"
+BG = "#ece9d8"
+HEADER_BG = "#0054e3"
+BTN_BG = "#dce9fb"
+BTN_ACTIVE = "#b8d0f5"
+ACCENT = "#0054e3"
 FONT = ("Tahoma", 9)
+FONT_BOLD = ("Tahoma", 10, "bold")
 
 
 def _resource_path(relative):
@@ -49,6 +54,12 @@ class App(tk.Tk):
         self.geometry("680x640")
         self.minsize(560, 520)
 
+        header = tk.Frame(self, bg=HEADER_BG, height=34)
+        header.pack(fill="x")
+        header.pack_propagate(False)
+        tk.Label(header, text="iPod Downloader", bg=HEADER_BG, fg="white",
+                 font=FONT_BOLD).pack(side="left", padx=10)
+
         self.downloader = Downloader()
         self._items = {}
         self._log_visible = False
@@ -56,8 +67,8 @@ class App(tk.Tk):
         self._mode_var = tk.StringVar(value=MODES[0])
         self._format_var = tk.StringVar(value="m4a (AAC 256k)")
 
-        top = tk.Frame(self, bg=BG, bd=2, relief="sunken")
-        top.pack(fill="x", padx=10, pady=(10, 4))
+        top = tk.Frame(self, bg=BG)
+        top.pack(fill="x", padx=10, pady=(8, 4))
 
         self.url_entry = tk.Entry(top, font=FONT)
         self.url_entry.pack(fill="x", padx=8, pady=(8, 4))
@@ -75,8 +86,7 @@ class App(tk.Tk):
         self.dest_entry = tk.Entry(self.dest_row, font=FONT)
         self.dest_entry.insert(0, load_last_dest() or default_dest())
         self.dest_entry.pack(side="left", fill="x", expand=True, padx=(0, 6))
-        tk.Button(self.dest_row, text="Browse...", font=FONT,
-                  command=self._safe(self.on_browse)).pack(side="left")
+        self._btn(self.dest_row, "Browse...", self._safe(self.on_browse)).pack(side="left")
 
         opts_row = tk.Frame(top, bg=BG)
         opts_row.pack(fill="x", padx=8, pady=(4, 8))
@@ -86,29 +96,33 @@ class App(tk.Tk):
         self.mode_menu = tk.OptionMenu(
             opts_row, self._mode_var, *MODES,
             command=lambda _v: self._safe(self.on_mode_change),
+            bg=BTN_BG, activebackground=BTN_ACTIVE, font=FONT, highlightbackground=ACCENT,
         )
-        self.format_menu = tk.OptionMenu(opts_row, self._format_var, *FORMATS)
-        self.download_btn = tk.Button(opts_row, text="Download", font=FONT,
-                                     command=self._safe(self.on_download))
-        self.stop_btn = tk.Button(opts_row, text="Stop", font=FONT,
-                                  bg="#b03030", fg="white", activebackground="#8f2d2d",
-                                  command=self.downloader.stop)
-        self.logs_btn = tk.Button(opts_row, text="Logs", font=FONT,
-                                  command=self._safe(self.on_toggle_logs))
-        self.save_logs_btn = tk.Button(opts_row, text="Save logs...", font=FONT,
-                                       command=self._safe(self.on_save_logs))
+        self.format_menu = tk.OptionMenu(
+            opts_row, self._format_var, *FORMATS,
+            bg=BTN_BG, activebackground=BTN_ACTIVE, font=FONT, highlightbackground=ACCENT,
+        )
+        self.download_btn = self._btn(opts_row, "Download", self._safe(self.on_download),
+                                     primary=True)
+        self.stop_btn = self._btn(opts_row, "Stop", self.downloader.stop, danger=True)
+        self.logs_btn = self._btn(opts_row, "Logs", self._safe(self.on_toggle_logs))
+        self.save_logs_btn = self._btn(opts_row, "Save logs...", self._safe(self.on_save_logs))
         self._pack_controls(False)
 
-        self.progress = ttk.Progressbar(self, mode="determinate", maximum=100)
+        style = ttk.Style(self)
+        style.configure("XP.Horizontal.TProgressbar",
+                        troughcolor=BG, background=ACCENT, bordercolor=ACCENT)
+        self.progress = ttk.Progressbar(self, mode="determinate", maximum=100,
+                                        style="XP.Horizontal.TProgressbar")
         self.progress.pack(fill="x", padx=12, pady=(6, 2))
         self.status_label = tk.Label(self, text="Idle", bg=BG, fg="black", font=FONT, anchor="w")
         self.status_label.pack(fill="x", padx=12)
         self.detail_label = tk.Label(self, text="", bg=BG, fg="#606060", font=FONT, anchor="w")
         self.detail_label.pack(fill="x", padx=12, pady=(0, 4))
 
-        qframe = tk.Frame(self, bg=BG, bd=2, relief="sunken")
+        qframe = tk.Frame(self, bg=BG)
         qframe.pack(fill="both", expand=True, padx=10, pady=4)
-        tk.Label(qframe, text="Queue", bg=BG, font=FONT).pack(anchor="w", padx=4)
+        tk.Label(qframe, text="Queue", bg=BG, font=FONT_BOLD).pack(anchor="w", padx=4)
         self.queue_list = tk.Text(qframe, height=7, font=FONT, bg="white", state="disabled")
         for state, color in STATUS_COLORS.items():
             self.queue_list.tag_configure(state, foreground=color)
@@ -120,6 +134,20 @@ class App(tk.Tk):
         self.log_box.tag_configure("info", foreground="#606060")
 
         self.after(100, self._poll_events)
+
+    def _btn(self, parent, text, command, primary=False, danger=False):
+        if primary:
+            return tk.Button(parent, text=text, command=command, font=FONT_BOLD,
+                             bg=ACCENT, fg="white", activebackground="#3a78e8",
+                             activeforeground="white", relief="raised", bd=1,
+                             highlightbackground=ACCENT, padx=10)
+        if danger:
+            return tk.Button(parent, text=text, command=command, font=FONT,
+                             bg="#e8b8b8", fg="#7a0000", activebackground="#d69a9a",
+                             relief="raised", bd=1, highlightbackground="#a03030")
+        return tk.Button(parent, text=text, command=command, font=FONT,
+                         bg=BTN_BG, activebackground=BTN_ACTIVE,
+                         relief="raised", bd=1, highlightbackground=ACCENT)
 
     def _safe(self, fn):
         try:
