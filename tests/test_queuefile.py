@@ -8,17 +8,21 @@ from ipoddrop.queuefile import parse_queue
 
 SAMPLE = """DISCOVERY DOWNLOADS — paste each link into iPod Downloader.
 
-=== Darksynth  →  F:\\_Discovery\\Darksynth ===
+=== F:\\_Discovery\\Darksynth ===
 Carpenter Brut — Trilogy
 https://www.youtube.com/playlist?list=PLrnz4iRZQNldupxG8vDDxFFtAQz9frAaw
 GOST — Behemoth  [1 FILE, official upload]
 https://www.youtube.com/watch?v=uabpbNswmlE
 
-=== Darkwave  →  F:\\_Discovery\\Darkwave ===
+=== F:\\_Discovery\\Darkwave ===
 Twin Tribes — Pendulum (for Shadows use https://www.youtube.com/watch?v=07aPXEJ-DCs instead)
 https://www.youtube.com/playlist?list=OLAK5uy_nnWsg9nxSyi-6eO4tPFCL2noKe42BWfjQ
 Pur:Pur — official channel
 https://www.youtube.com/@purpurpeople
+"""
+
+LEGACY_SAMPLE = """=== Darksynth  →  F:\\_Discovery\\Darksynth ===
+https://www.youtube.com/watch?v=uabpbNswmlE
 """
 
 
@@ -49,6 +53,10 @@ class ParseQueueTests(unittest.TestCase):
         text = "=== A -> C:\\x ===\n\nhttps://youtu.be/1\n=== B → D:\\y ===\nhttps://youtu.be/2\n"
         items = parse_queue(text)
         self.assertEqual([i["dest"] for i in items], ["C:\\x", "D:\\y"])
+
+    def test_legacy_genre_arrow_format_still_works(self):
+        items = parse_queue(LEGACY_SAMPLE)
+        self.assertEqual(items[0]["dest"], r"F:\_Discovery\Darksynth")
 
     def test_empty_text(self):
         self.assertEqual(parse_queue(""), [])

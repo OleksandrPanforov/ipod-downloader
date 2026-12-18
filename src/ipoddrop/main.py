@@ -1,5 +1,6 @@
 import os
 import sys
+from datetime import datetime
 from tkinter import filedialog
 
 import customtkinter as ctk
@@ -93,6 +94,9 @@ class App(ctk.CTk):
                       command=self.downloader.stop).pack(side="left", padx=6)
         self.logs_btn = ctk.CTkButton(opts_row, text="Logs", command=self.on_toggle_logs)
         self.logs_btn.pack(side="left", padx=6)
+        ctk.CTkButton(opts_row, text="Save logs…", command=self.on_save_logs).pack(
+            side="left", padx=6
+        )
 
         self.progress = ctk.CTkProgressBar(self)
         self.progress.set(0)
@@ -106,6 +110,9 @@ class App(ctk.CTk):
         self.queue_frame.pack(fill="both", expand=True, padx=12, pady=6)
 
         self.log_box = ctk.CTkTextbox(self, height=160)
+        self.log_box.tag_configure("err", foreground="#d64545")
+        self.log_box.tag_configure("warn", foreground="#e0a030")
+        self.log_box.tag_configure("info", foreground="#9a9a9a")
 
         self.after(100, self._poll_events)
 
@@ -158,6 +165,21 @@ class App(ctk.CTk):
         self.downloader.submit(url, dest, codec=codec)
         self._add_row(url)
 
+    def on_save_logs(self):
+        content = self.log_box.get("1.0", "end").strip()
+        if not content:
+            self.status_label.configure(text="Log is empty — nothing to save.")
+            return
+        initial = datetime.now().strftime("ipod-downloader-%Y%m%d-%H%M%S.txt")
+        path = filedialog.asksaveasfilename(
+            title="Save logs", defaultextension=".txt", initialfile=initial
+        )
+        if not path:
+            return
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(content + "\n")
+        self.status_label.configure(text=f"Logs saved to {path}")
+
     def on_toggle_logs(self):
         self._log_visible = not self._log_visible
         if self._log_visible:
@@ -204,7 +226,14 @@ class App(ctk.CTk):
                     self.progress.set(1 if state == "done" else 0)
                     self.detail_label.configure(text="")
             elif kind == "log":
-                self.log_box.insert("end", event[1] + "\n")
+                line = event[1]
+                if line.startswith("error:"):
+                    tag = "err"
+                elif line.startswith("warning:"):
+                    tag = "warn"
+                else:
+                    tag = "info"
+                self.log_box.insert("end", line + "\n", tag)
                 self.log_box.see("end")
         self.after(100, self._poll_events)
 

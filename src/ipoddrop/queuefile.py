@@ -1,6 +1,6 @@
 import re
 
-SECTION_RE = re.compile(r"^===\s*(.+?)\s*(?:→|->)\s*(.+?)\s*===\s*$")
+SECTION_RE = re.compile(r"^===\s*(.+?)\s*===\s*$")
 URL_RE = re.compile(r"^(https?://\S+)", re.IGNORECASE)
 
 
@@ -13,7 +13,12 @@ def parse_queue(text):
             continue
         section = SECTION_RE.match(line)
         if section:
-            dest = section.group(2).strip()
+            inner = section.group(1).strip()
+            for arrow in ("→", "->"):
+                if arrow in inner:
+                    inner = inner.split(arrow, 1)[1].strip()
+                    break
+            dest = inner
             continue
         url = URL_RE.match(line)
         if url:
