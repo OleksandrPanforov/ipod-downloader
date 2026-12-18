@@ -110,9 +110,10 @@ class App(ctk.CTk):
         self.queue_frame.pack(fill="both", expand=True, padx=12, pady=6)
 
         self.log_box = ctk.CTkTextbox(self, height=160)
-        self.log_box.tag_configure("err", foreground="#d64545")
-        self.log_box.tag_configure("warn", foreground="#e0a030")
-        self.log_box.tag_configure("info", foreground="#9a9a9a")
+        log_text = getattr(self.log_box, "_textbox", self.log_box)
+        log_text.tag_configure("err", foreground="#d64545")
+        log_text.tag_configure("warn", foreground="#e0a030")
+        log_text.tag_configure("info", foreground="#9a9a9a")
 
         self.after(100, self._poll_events)
 
