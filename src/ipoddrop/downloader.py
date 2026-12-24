@@ -1,16 +1,29 @@
 import os
 import queue
+import subprocess
 import threading
+import time
 
 import yt_dlp
 
-from .options import build_ydl_opts
+from .options import build_ydl_opts, ffmpeg_exe
 
 WORKER_COUNT = 3
+
+AUDIO_EXTS = (".m4a", ".mp3")
 
 
 class CancelledError(Exception):
     pass
+
+
+def final_state(finished, errors, corrupt=0):
+    good = finished - corrupt
+    if good <= 0 and (errors or corrupt):
+        return "fail"
+    if errors or corrupt:
+        return "partial"
+    return "done"
 
 
 class Downloader:
@@ -68,6 +81,26 @@ class Downloader:
                 },
             ))
 
+    def _verify_outputs(self, dest_dir, job_start):
+        corrupt = []
+        for root, _dirs, files in os.walk(dest_dir):
+            for name in files:
+                if not name.lower().endswith(AUDIO_EXTS):
+                    continue
+                path = os.path.join(root, name)
+                if os.path.getmtime(path) < job_start:
+                    continue
+                try:
+                    proc = subprocess.run(
+                        [ffmpeg_exe(), "-v", "error", "-i", path, "-f", "null", "-"],
+                        capture_output=True, text=True, timeout=300,
+                    )
+                    if proc.returncode != 0 or proc.stderr.strip():
+                        corrupt.append((path, proc.stderr.strip()[:200] or f"exit {proc.returncode}"))
+                except Exception as exc:
+                    corrupt.append((path, str(exc)))
+        return corrupt
+
     def _run(self):
         self._local.url = ""
         self._local.finished = 0
@@ -82,6 +115,7 @@ class Downloader:
             self._local.errors = 0
             self._events.put(("status", url, "downloading"))
             try:
+                job_start = time.time()
                 opts = build_ydl_opts(
                     job["dest_dir"],
                     job["codec"],
@@ -91,12 +125,10 @@ class Downloader:
                 )
                 with yt_dlp.YoutubeDL(opts) as ydl:
                     ydl.download([url])
-                if self._local.errors and self._local.finished:
-                    state = "partial"
-                elif self._local.errors:
-                    state = "fail"
-                else:
-                    state = "done"
+                corrupt = self._verify_outputs(job["dest_dir"], job_start)
+                for path, err in corrupt:
+                    self._log(f"error: corrupt output: {os.path.basename(path)}: {err}")
+                state = final_state(self._local.finished, self._local.errors, len(corrupt))
                 self._events.put(("status", url, state))
             except CancelledError:
                 self._events.put(("status", url, "cancelled"))

@@ -6,6 +6,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from ipoddrop import downloader as dl
+from ipoddrop.options import ffmpeg_exe
 
 
 class FakeYDL:
@@ -40,9 +41,12 @@ class DownloaderTests(unittest.TestCase):
     def setUp(self):
         self._orig = dl.yt_dlp.YoutubeDL
         dl.yt_dlp.YoutubeDL = FakeYDL
+        self._orig_verify = dl.Downloader._verify_outputs
+        dl.Downloader._verify_outputs = lambda self, dest, start: []
 
     def tearDown(self):
         dl.yt_dlp.YoutubeDL = self._orig
+        dl.Downloader._verify_outputs = self._orig_verify
 
     def _collect_states(self, d, expected, timeout=10):
         states = {}
@@ -78,6 +82,26 @@ class DownloaderTests(unittest.TestCase):
         states, _ = self._collect_states(d, len(urls))
         self.assertEqual(len(states), 6)
         self.assertTrue(all(s == "done" for s in states.values()))
+
+
+class FinalStateTests(unittest.TestCase):
+    def test_done(self):
+        self.assertEqual(dl.final_state(3, 0, 0), "done")
+
+    def test_partial_on_errors(self):
+        self.assertEqual(dl.final_state(3, 1, 0), "partial")
+
+    def test_partial_on_corrupt(self):
+        self.assertEqual(dl.final_state(3, 0, 1), "partial")
+
+    def test_fail_when_nothing_good(self):
+        self.assertEqual(dl.final_state(0, 2, 0), "fail")
+        self.assertEqual(dl.final_state(1, 0, 1), "fail")
+
+
+class FFmpegExeTests(unittest.TestCase):
+    def test_falls_back_to_path_when_not_frozen(self):
+        self.assertEqual(ffmpeg_exe(), "ffmpeg")
 
 
 if __name__ == "__main__":
